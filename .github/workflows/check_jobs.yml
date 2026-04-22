@@ -1,0 +1,61 @@
+name: 🎯 Daily 2027 Tech Intern Checker
+
+on:
+  schedule:
+    # Runs every day at 9:00 AM ET (13:00 UTC)
+    - cron: "0 13 * * *"
+  workflow_dispatch:   # Allow manual trigger from the Actions tab
+
+jobs:
+  check-jobs:
+    name: Check BlackRock & Goldman Sachs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: 📥 Checkout repo
+        uses: actions/checkout@v4
+
+      - name: 🐍 Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 📦 Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 🔍 Run job checker
+        id: checker
+        run: python check_jobs.py
+
+      - name: 📤 Upload results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jobs-found-${{ github.run_id }}
+          path: jobs_found.json
+          retention-days: 30
+
+      - name: 🔔 Send email alert (if jobs found)
+        if: steps.checker.outputs.jobs_found == 'true'
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          to: ${{ secrets.MAIL_TO }}
+          from: "Intern Job Bot <${{ secrets.MAIL_USERNAME }}>"
+          subject: "🎯 ${{ steps.checker.outputs.job_count }} new 2027 tech intern role(s) found!"
+          body: |
+            Hey! The daily checker found ${{ steps.checker.outputs.job_count }} new 2027 Technology Intern position(s).
+
+            Check the full details in the GitHub Actions summary:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            The jobs_found.json artifact is also attached to this run.
+
+            — Your Intern Checker Bot 🤖
